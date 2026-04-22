@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { AppData, AutonPath } from '../models';
+import { AppData, AutonPath, TBATeam } from '../models';
 
 interface AppContextType {
   data: AppData;
@@ -11,6 +11,13 @@ interface AppContextType {
   importPaths: () => Promise<void>;
   exportPaths: () => Promise<void>;
   loading: boolean;
+  // Persistent UI state
+  eventCode: string;
+  setEventCode: (code: string) => void;
+  tbaTeams: TBATeam[];
+  setTbaTeams: (teams: TBATeam[]) => void;
+  avatars: Record<number, string>;
+  fetchTeamAvatar: (teamNumber: number) => Promise<void>;
 }
 
 const defaultData: AppData = { tbaApiKey: '', paths: [] };
@@ -19,6 +26,38 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(defaultData);
   const [loading, setLoading] = useState(true);
+  
+  // Persistent UI state
+  const [eventCode, setEventCode] = useState('');
+  const [tbaTeams, setTbaTeams] = useState<TBATeam[]>([]);
+  const [avatars, setAvatars] = useState<Record<number, string>>({});
+
+  const fetchTeamAvatar = async (teamNumber: number) => {
+    if (avatars[teamNumber]) return;
+    const apiKey = data.tbaApiKey;
+    if (!apiKey) return;
+
+    try {
+      const year = new Date().getFullYear();
+      const res = await fetch(`https://www.thebluealliance.com/api/v3/team/frc${teamNumber}/media/${year}`, {
+        headers: { 
+          'X-TBA-Auth-Key': apiKey,
+          'Accept': 'application/json'
+        }
+      });
+      if (res.ok) {
+        const media = await res.json();
+        const avatarObj = media.find((item: any) => item.type === 'avatar');
+        
+        if (avatarObj && avatarObj.details && avatarObj.details.base64Image) {
+          const avatarDataUri = `data:image/png;base64,${avatarObj.details.base64Image}`;
+          setAvatars(prev => ({ ...prev, [teamNumber]: avatarDataUri }));
+        }
+      }
+    } catch (e) {
+      console.error(`Failed to fetch avatar for ${teamNumber}`, e);
+    }
+  };
 
   // Load initially
   useEffect(() => {
@@ -72,8 +111,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateApiKey = (key: string) => setData(prev => ({ ...prev, tbaApiKey: key }));
 
   return (
-    <AppContext.Provider value={{ data, setData, addPath, deletePath, updatePath, importPaths, exportPaths, updateApiKey, loading }}>
-      {!loading && children}
+    <AppContext.Provider value={{ 
+      data, setData, addPath, deletePath, updatePath, importPaths, exportPaths, updateApiKey, loading,
+      eventCode, setEventCode, tbaTeams, setTbaTeams, avatars, fetchTeamAvatar
+    }}>
+      {loading ? (
+        <div style={{ display: 'flex', height: '100vh', width: '100vw', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: 'white', fontFamily: 'Inter' }}>
+          Loading Tactical Setup...
+        </div>
+      ) : children}
     </AppContext.Provider>
   );
 }

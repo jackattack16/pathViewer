@@ -10,6 +10,7 @@ export interface AutonPath {
   eventCode: string;
   notes: string;
   points: Point2D[];
+  tags?: string[];
   createdAt?: number;
 }
 

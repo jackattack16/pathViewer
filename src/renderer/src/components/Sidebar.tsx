@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { fetchEventTeams } from '../services/tba';
-import { TBATeam } from '../models';
+import { Icons } from './Icons';
+
 import styles from '../styles.module.css';
 
 interface Props {
@@ -10,12 +11,11 @@ interface Props {
 }
 
 export function Sidebar({ activeTeam, setActiveTeam }: Props) {
-  const { data, updateApiKey, importPaths, exportPaths } = useAppContext();
+  const { data, updateApiKey, importPaths, exportPaths, eventCode, setEventCode, tbaTeams, setTbaTeams, avatars, fetchTeamAvatar } = useAppContext();
   
   const [apiKeyInput, setApiKeyInput] = useState(data.tbaApiKey);
-  const [eventCode, setEventCode] = useState('');
-  const [tbaTeams, setTbaTeams] = useState<TBATeam[]>([]);
   const [loadingTba, setLoadingTba] = useState(false);
+  const [teamSearch, setTeamSearch] = useState('');
 
   const handleFetchTba = async () => {
     if (!eventCode || !apiKeyInput) return;
@@ -50,9 +50,34 @@ export function Sidebar({ activeTeam, setActiveTeam }: Props) {
       .sort((a, b) => a.number - b.number);
   }, [data.paths, tbaTeams]);
 
+  // Filter based on search
+  const filteredTeams = useMemo(() => {
+    const q = teamSearch.toLowerCase();
+    return allTeams.filter(t => 
+      t.number.toString().includes(q) || 
+      t.name.toLowerCase().includes(q)
+    );
+  }, [allTeams, teamSearch]);
+
+  // Fetch avatars for all teams
+  useEffect(() => {
+    const handleClearTeam = () => setActiveTeam(null);
+    window.addEventListener('clearTeamFilter', handleClearTeam);
+    return () => window.removeEventListener('clearTeamFilter', handleClearTeam);
+  }, [setActiveTeam]);
+
+  useEffect(() => {
+    if (data.tbaApiKey) {
+      allTeams.forEach(team => {
+        fetchTeamAvatar(team.number);
+      });
+    }
+  }, [allTeams, data.tbaApiKey]);
+
   return (
     <div className={styles.sidebar}>
       <div className={styles.sidebarHeader}>
+        <Icons.Home />
         <h1>Tactical Organizer</h1>
       </div>
 
@@ -76,41 +101,68 @@ export function Sidebar({ activeTeam, setActiveTeam }: Props) {
               value={eventCode}
               onChange={e => setEventCode(e.target.value)}
             />
-            <button className={styles.button} onClick={handleFetchTba} disabled={loadingTba}>
-              Sync
+            <button className={styles.button} onClick={handleFetchTba} disabled={loadingTba} style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <Icons.Sync /> Sync
             </button>
           </div>
         </div>
 
         {/* Team Selector */}
-        <div>
-          <label className={styles.label}>Active Teams</label>
-          {allTeams.length === 0 ? (
-            <div style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>No teams available</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {allTeams.map(team => (
-                <div 
-                  key={team.number}
-                  className={`${styles.teamItem} ${activeTeam === team.number ? styles.teamItemActive : ''}`}
-                  onClick={() => setActiveTeam(team.number)}
-                >
-                  {team.number} &mdash; <span style={{ opacity: 0.8 }}>{team.name}</span>
-                </div>
-              ))}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', marginTop: '16px' }}>
+            <label className={styles.label} style={{ margin: 0 }}>Active Teams</label>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <div style={{ position: 'absolute', left: '8px', opacity: 0.3 }}>
+                <Icons.Search />
+              </div>
+              <input 
+                placeholder="Search..." 
+                className={styles.input} 
+                style={{ height: '28px', fontSize: '11px', width: '100px', paddingLeft: '28px' }}
+                value={teamSearch}
+                onChange={e => setTeamSearch(e.target.value)}
+              />
             </div>
-          )}
+          </div>
+          
+          <div style={{ flex: 1, overflowY: 'auto', paddingRight: '4px' }}>
+            {filteredTeams.length === 0 ? (
+              <div style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>No teams found</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {filteredTeams.map(team => (
+                  <div 
+                    key={team.number}
+                    className={`${styles.teamItem} ${activeTeam === team.number ? styles.teamItemActive : ''}`}
+                    onClick={() => setActiveTeam(team.number)}
+                  >
+                    {avatars[team.number] ? (
+                      <img src={avatars[team.number]} className={styles.teamAvatar} alt="" />
+                    ) : (
+                      <div className={styles.teamAvatar} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px' }}>
+                        {team.number}
+                      </div>
+                    )}
+                    <span style={{ fontWeight: 500 }}>{team.number}</span>
+                    <span style={{ opacity: 0.6, fontSize: '11px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {team.name}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Storage Controls */}
         <div style={{ marginTop: 'auto', paddingTop: '20px', borderTop: '1px solid hsl(var(--border))' }}>
           <label className={styles.label}>Storage & Backup</label>
           <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
-            <button className={styles.buttonOutline} onClick={() => importPaths()}>
-              Import Data (.json)
+            <button className={styles.buttonOutline} onClick={() => importPaths()} style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.Import /> Import JSON
             </button>
-            <button className={styles.buttonOutline} onClick={() => exportPaths()}>
-              Export Local Setup
+            <button className={styles.buttonOutline} onClick={() => exportPaths()} style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.Export /> Export Local
             </button>
           </div>
         </div>

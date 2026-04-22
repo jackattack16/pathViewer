@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { AutonPath } from '../models';
 import styles from '../styles.module.css';
+import { Icons } from './Icons';
 
 interface Props {
   activeTeam: number | null;
@@ -24,14 +25,16 @@ function PathThumbnail({ path }: { path: AutonPath }) {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    ctx.strokeStyle = 'hsl(var(--border))';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
     ctx.lineWidth = 1;
     ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
 
     if (path.points.length === 0) return;
 
-    ctx.strokeStyle = 'hsl(var(--primary))';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#60a5fa'; // Bright blue
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(path.points[0].x * scaleX, path.points[0].y * scaleY);
     for (let i = 1; i < path.points.length; i++) {
@@ -39,9 +42,10 @@ function PathThumbnail({ path }: { path: AutonPath }) {
     }
     ctx.stroke();
 
-    ctx.fillStyle = 'hsl(var(--destructive))';
+    // Start dot
+    ctx.fillStyle = '#ef4444';
     ctx.beginPath();
-    ctx.arc(path.points[0].x * scaleX, path.points[0].y * scaleY, 3, 0, Math.PI*2);
+    ctx.arc(path.points[0].x * scaleX, path.points[0].y * scaleY, 4, 0, Math.PI*2);
     ctx.fill();
 
   }, [path]);
@@ -52,13 +56,14 @@ function PathThumbnail({ path }: { path: AutonPath }) {
       width={280} 
       height={140} 
       className={styles.thumbnailCanvas}
-      style={{ width: '100%', height: '140px' }}
+      style={{ width: '100%', height: '120px' }}
     />
   );
 }
 
+
 export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
-  const { data, deletePath, addPath, updatePath } = useAppContext();
+  const { data, deletePath, addPath, updatePath, avatars } = useAppContext();
 
   // Search & Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,7 +80,11 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
     
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      list = list.filter(p => p.name.toLowerCase().includes(q) || p.notes.toLowerCase().includes(q));
+      list = list.filter(p => 
+        p.name.toLowerCase().includes(q) || 
+        p.notes.toLowerCase().includes(q) ||
+        (p.tags && p.tags.some(t => t.toLowerCase().includes(q)))
+      );
     }
     
     list.sort((a, b) => {
@@ -88,6 +97,13 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
     
     return list;
   }, [data.paths, activeTeam, searchQuery, sortBy]);
+
+  const { fetchTeamAvatar } = useAppContext();
+  useEffect(() => {
+    filteredPaths.forEach(p => {
+      fetchTeamAvatar(p.teamNumber);
+    });
+  }, [filteredPaths, data.tbaApiKey]);
 
   const handleDuplicate = (e: React.MouseEvent, p: AutonPath) => {
     e.stopPropagation();
@@ -124,22 +140,28 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
       {/* Header & Controls */}
       <div className={styles.headerRow}>
         <div>
-          <h2 className={styles.pageTitle}>
-            {activeTeam ? `Team ${activeTeam} Autons` : 'All Autons'}
+          <h2 className={styles.pageTitle} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            {activeTeam ? `Team ${activeTeam}` : 'All Autons'}
           </h2>
           <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: '0.875rem', marginTop: '4px' }}>
             {filteredPaths.length} routes matching query.
           </p>
         </div>
         
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <input 
-             className={styles.input} 
-             placeholder="Search paths..." 
-             value={searchQuery}
-             onChange={e => setSearchQuery(e.target.value)}
-             style={{ width: '200px' }}
-          />
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <div style={{ position: 'absolute', left: '10px', opacity: 0.4 }}>
+              <Icons.Search />
+            </div>
+            <input 
+              className={styles.input} 
+              placeholder="Search paths..." 
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              style={{ width: '200px', paddingLeft: '34px' }}
+            />
+          </div>
+
           <select 
              className={styles.input} 
              value={sortBy} 
@@ -149,8 +171,9 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
             <option value="newest">Newest First</option>
             <option value="name">Alphabetical</option>
           </select>
-          <button className={styles.button} onClick={onCreateNew}>
-            + Create Path
+
+          <button className={styles.button} onClick={onCreateNew} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <Icons.Plus /> Create Path
           </button>
         </div>
       </div>
@@ -159,9 +182,18 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
       <div className={styles.cardGrid}>
         {filteredPaths.map(p => (
           <div key={p.id} className={styles.card} onClick={() => onEdit(p.id)}>
-            <div className={styles.cardHeader}>
-              <h3 className={styles.cardTitle}>{p.name}</h3>
-              <p className={styles.cardDescription}>{p.notes || "No notes provided."}</p>
+            <div className={styles.cardHeader} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+              {avatars[p.teamNumber] ? (
+                <img src={avatars[p.teamNumber]} className={styles.teamAvatar} style={{ width: '32px', height: '32px' }} alt="" />
+              ) : (
+                <div className={styles.teamAvatar} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', flexShrink: 0 }}>
+                  {p.teamNumber}
+                </div>
+              )}
+              <div style={{ minWidth: 0 }}>
+                <h3 className={styles.cardTitle}>{p.name}</h3>
+                <p className={styles.cardDescription}>{p.notes || "No notes provided."}</p>
+              </div>
             </div>
             
             <div className={styles.cardContent}>
@@ -171,25 +203,25 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
             <div className={styles.cardFooter}>
               <button 
                 className={`${styles.button} ${styles.buttonGhost}`}
-                style={{ padding: '0 8px', height: '28px' }}
+                style={{ padding: '0 10px', height: '30px', display: 'flex', gap: '6px', alignItems: 'center' }}
                 onClick={(e) => openMetaEditor(e, p)}
               >
-                Edit
+                <Icons.Edit /> Edit
               </button>
               <button 
                 className={`${styles.button} ${styles.buttonGhost}`}
-                style={{ padding: '0 8px', height: '28px' }}
+                style={{ padding: '0 10px', height: '30px', display: 'flex', gap: '6px', alignItems: 'center' }}
                 onClick={(e) => handleDuplicate(e, p)}
               >
-                Duplicate
+                <Icons.Copy /> Duplicate
               </button>
               <div style={{ flex: 1 }} />
               <button 
                 className={`${styles.button} ${styles.buttonGhost}`} 
                 onClick={(e) => { e.stopPropagation(); deletePath(p.id); }}
-                style={{ color: 'hsl(var(--destructive))', padding: '0 8px', height: '28px' }}
+                style={{ color: 'hsl(var(--destructive))', padding: '0 10px', height: '30px', display: 'flex', gap: '6px', alignItems: 'center' }}
               >
-                Delete
+                <Icons.Trash /> Delete
               </button>
             </div>
           </div>
@@ -221,11 +253,11 @@ export function OrganizerView({ activeTeam, onCreateNew, onEdit }: Props) {
               <input className={styles.input} type="number" value={editTeam} onChange={e => setEditTeam(e.target.value)} />
             </div>
             <div style={{ marginBottom: '24px' }}>
-              <label className={styles.label}>Tactical Notes</label>
+              <label className={styles.label}>Notes</label>
               <textarea className={styles.textarea} value={editNotes} onChange={e => setEditNotes(e.target.value)} rows={3} />
             </div>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-              <button className={styles.buttonGhost} onClick={() => setEditMetaId(null)}>Cancel</button>
+              <button className={styles.buttonCancel} onClick={() => setEditMetaId(null)}>Cancel</button>
               <button className={styles.button} onClick={saveMetaEdit}>Save Changes</button>
             </div>
           </div>
