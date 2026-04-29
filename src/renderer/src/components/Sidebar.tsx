@@ -1,7 +1,10 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
+import { AutonPath } from '../models';
 import { fetchEventTeams } from '../services/tba';
 import { Icons } from './Icons';
+import { generatePathDesignation } from '../utils/pathNaming';
+import { HelpSection } from './HelpSection';
 
 import styles from '../styles.module.css';
 
@@ -11,11 +14,14 @@ interface Props {
 }
 
 export function Sidebar({ activeTeam, setActiveTeam }: Props) {
-  const { data, updateApiKey, importPaths, exportPaths, eventCode, setEventCode, tbaTeams, setTbaTeams, avatars, fetchTeamAvatar } = useAppContext();
+  const { data, updateApiKey, importPaths, exportPaths, eventCode, setEventCode, tbaTeams, setTbaTeams, avatars, fetchTeamAvatar, addPaths } = useAppContext();
   
   const [apiKeyInput, setApiKeyInput] = useState(data.tbaApiKey);
   const [loadingTba, setLoadingTba] = useState(false);
   const [teamSearch, setTeamSearch] = useState('');
+  const [showHelp, setShowHelp] = useState(false);
+
+
 
   const handleFetchTba = async () => {
     if (!eventCode || !apiKeyInput) return;
@@ -76,10 +82,19 @@ export function Sidebar({ activeTeam, setActiveTeam }: Props) {
 
   return (
     <div className={styles.sidebar}>
-      <div className={styles.sidebarHeader}>
-        <Icons.Home />
-        <h1>Tactical Organizer</h1>
-      </div>
+       <div className={styles.sidebarHeader}>
+         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+           <Icons.Home />
+           <h1>Auto Path Organizer</h1>
+         </div>
+         <button 
+           className={styles.toolButton} 
+           onClick={() => setShowHelp(true)}
+           title="Help & Guide"
+         >
+           <Icons.Help />
+         </button>
+       </div>
 
       <div className={styles.sidebarContent}>
         {/* TBA Sync */}
@@ -155,18 +170,22 @@ export function Sidebar({ activeTeam, setActiveTeam }: Props) {
         </div>
 
         {/* Storage Controls */}
-        <div style={{ marginTop: 'auto', paddingTop: '20px', borderTop: '1px solid hsl(var(--border))' }}>
-          <label className={styles.label}>Storage & Backup</label>
-          <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
-            <button className={styles.buttonOutline} onClick={() => importPaths()} style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
-              <Icons.Import /> Import JSON
+        <div style={{ paddingTop: '20px', borderTop: '1px solid hsl(var(--border))' }}>
+          <label className={styles.label}>Import/Export Trajectories</label>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button className={styles.buttonOutline} onClick={() => importPaths()} style={{ flex: 1, display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.Import /> JSON
             </button>
-            <button className={styles.buttonOutline} onClick={() => exportPaths()} style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
-              <Icons.Export /> Export Local
+            <button className={styles.buttonOutline} onClick={() => exportPaths()} style={{ flex: 1, display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.Export /> Export
             </button>
           </div>
         </div>
       </div>
-    </div>
-  );
+
+
+
+       {showHelp && <HelpSection onClose={() => setShowHelp(false)} />}
+     </div>
+   );
 }

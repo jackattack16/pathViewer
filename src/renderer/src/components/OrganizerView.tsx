@@ -3,6 +3,7 @@ import { useAppContext } from '../context/AppContext';
 import { AutonPath } from '../models';
 import styles from '../styles.module.css';
 import { Icons } from './Icons';
+import { drawCatmullRomSpline } from '../utils/catmullRom';
 
 interface Props {
   activeTeam: number | null;
@@ -18,12 +19,17 @@ function PathThumbnail({ path }: { path: AutonPath }) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== 280 * dpr) canvas.width = 280 * dpr;
+    if (canvas.height !== 140 * dpr) canvas.height = 140 * dpr;
 
     // Mini field proportions. Using 280x140 ratio.
     const scaleX = 280 / 1000;
     const scaleY = 140 / 500;
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(dpr, dpr);
     
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
     ctx.lineWidth = 1;
@@ -32,15 +38,14 @@ function PathThumbnail({ path }: { path: AutonPath }) {
     if (path.points.length === 0) return;
 
     ctx.strokeStyle = '#60a5fa'; // Bright blue
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3 / scaleX;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(path.points[0].x * scaleX, path.points[0].y * scaleY);
-    for (let i = 1; i < path.points.length; i++) {
-        ctx.lineTo(path.points[i].x * scaleX, path.points[i].y * scaleY);
-    }
-    ctx.stroke();
+    
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+    drawCatmullRomSpline(ctx, path.points);
+    ctx.restore();
 
     // Start dot
     ctx.fillStyle = '#ef4444';

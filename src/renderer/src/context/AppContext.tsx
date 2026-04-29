@@ -5,6 +5,7 @@ interface AppContextType {
   data: AppData;
   setData: React.Dispatch<React.SetStateAction<AppData>>;
   addPath: (path: AutonPath) => void;
+  addPaths: (paths: AutonPath[]) => void;
   deletePath: (id: string) => void;
   updatePath: (id: string, updates: Partial<AutonPath>) => void;
   updateApiKey: (key: string) => void;
@@ -84,6 +85,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [data, loading]);
 
   const addPath = (path: AutonPath) => setData(prev => ({ ...prev, paths: [...prev.paths, path] }));
+  const addPaths = (paths: AutonPath[]) => setData(prev => ({ ...prev, paths: [...prev.paths, ...paths] }));
   const deletePath = (id: string) => setData(prev => ({ ...prev, paths: prev.paths.filter(p => p.id !== id) }));
   
   const updatePath = (id: string, updates: Partial<AutonPath>) => {
@@ -95,10 +97,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const importPaths = async () => {
     const importedData = await window.api.importAppData();
-    if (importedData && importedData.paths) {
+    if (!importedData) return;
+    
+    if (importedData.error) {
+      alert(`Import failed: ${importedData.error}`);
+      return;
+    }
+    
+    if (importedData.paths) {
       setData(prev => {
         const existingIds = new Set(prev.paths.map(p => p.id));
-        const newPaths = importedData.paths.filter((p: AutonPath) => !existingIds.has(p.id));
+        const newPaths = importedData.paths
+          .filter((p: AutonPath) => !existingIds.has(p.id || ''))
+          .map((p: AutonPath) => ({
+            ...p,
+            id: p.id || crypto.randomUUID(), // Generate ID if missing
+            createdAt: p.createdAt || Date.now(),
+          }));
         return { ...prev, paths: [...prev.paths, ...newPaths] };
       });
     }
@@ -112,7 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider value={{ 
-      data, setData, addPath, deletePath, updatePath, importPaths, exportPaths, updateApiKey, loading,
+      data, setData, addPath, addPaths, deletePath, updatePath, importPaths, exportPaths, updateApiKey, loading,
       eventCode, setEventCode, tbaTeams, setTbaTeams, avatars, fetchTeamAvatar
     }}>
       {loading ? (

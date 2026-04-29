@@ -2,6 +2,11 @@ import { Point2D } from '../models';
 
 /**
  * Calculates the perpendicular distance from a point to a line segment.
+ * Used internally by the Ramer-Douglas-Peucker algorithm.
+ * @param point - The point to measure distance from
+ * @param lineStart - Start point of the line segment
+ * @param lineEnd - End point of the line segment
+ * @returns The perpendicular distance from the point to the line segment
  */
 function perpendicularDistance(point: Point2D, lineStart: Point2D, lineEnd: Point2D): number {
   const dx = lineEnd.x - lineStart.x;
@@ -18,8 +23,9 @@ function perpendicularDistance(point: Point2D, lineStart: Point2D, lineEnd: Poin
 
 /**
  * Simplifies a path using the Ramer-Douglas-Peucker algorithm.
- * @param points The original path points
- * @param epsilon The tolerance (distance) for simplification
+ * Reduces the number of points in a path while preserving its shape.
+ * @param points - The original path points
+ * @param epsilon - The tolerance (distance) for simplification. Higher values result in fewer points.
  * @returns The simplified path points
  */
 export function simplifyPath(points: Point2D[], epsilon: number): Point2D[] {

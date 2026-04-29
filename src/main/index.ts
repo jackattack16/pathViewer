@@ -1,8 +1,31 @@
-import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, safeStorage } from 'electron'
 import { join } from 'path'
 import * as fs from 'fs/promises'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { z } from 'zod'
+
+// Zod schemas for data validation
+const Point2DSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+});
+
+const AutonPathSchema = z.object({
+  id: z.string().optional(),
+  name: z.string(),
+  teamNumber: z.number().int().nonnegative(),
+  eventCode: z.string().optional(),
+  notes: z.string().optional(),
+  points: z.array(Point2DSchema).min(1),
+  tags: z.array(z.string()).optional(),
+  createdAt: z.number().optional(),
+});
+
+const AppDataSchema = z.object({
+  tbaApiKey: z.string().optional(),
+  paths: z.array(AutonPathSchema),
+});
 
 // Fixes the Chrome SUID Sandbox fatal error in Linux distributions
 app.commandLine.appendSwitch('no-sandbox')
@@ -60,7 +83,20 @@ app.whenReady().then(() => {
     const dataPath = join(app.getPath('userData'), 'paths.json');
     try {
       const data = await fs.readFile(dataPath, 'utf-8');
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      
+      // Decrypt API key if using safeStorage
+      if (parsed.tbaApiKey && safeStorage.isEncryptionAvailable()) {
+        try {
+          const encryptedBuffer = Buffer.from(parsed.tbaApiKey, 'base64');
+          parsed.tbaApiKey = safeStorage.decryptString(encryptedBuffer);
+        } catch (e) {
+          // Old plain text format, keep as is
+          console.log('API key may be in plain text format');
+        }
+      }
+      
+      return parsed;
     } catch (error: any) {
       if (error.code === 'ENOENT') {
         const defaultData = { tbaApiKey: '', paths: [] };
@@ -73,7 +109,15 @@ app.whenReady().then(() => {
 
   ipcMain.handle('save-app-data', async (_, data: any) => {
     const dataPath = join(app.getPath('userData'), 'paths.json');
-    await fs.writeFile(dataPath, JSON.stringify(data), 'utf-8');
+    
+    // Encrypt API key if safeStorage is available
+    const dataToSave = { ...data };
+    if (dataToSave.tbaApiKey && safeStorage.isEncryptionAvailable()) {
+      const encrypted = safeStorage.encryptString(dataToSave.tbaApiKey);
+      dataToSave.tbaApiKey = encrypted.toString('base64');
+    }
+    
+    await fs.writeFile(dataPath, JSON.stringify(dataToSave), 'utf-8');
   })
 
   ipcMain.handle('export-app-data', async (_, data: any) => {
@@ -96,8 +140,18 @@ app.whenReady().then(() => {
       properties: ['openFile']
     });
     if (!canceled && filePaths.length > 0) {
-      const data = await fs.readFile(filePaths[0], 'utf-8');
-      return JSON.parse(data);
+      const data = await fs.readFile(filePaths[0] as string, 'utf-8');
+      try {
+        const parsed = JSON.parse(data);
+        const result = AppDataSchema.safeParse(parsed);
+        if (!result.success) {
+          console.error('Invalid import data:', (result.error as any).errors);
+          return { error: 'Invalid file format', details: (result.error as any).errors };
+        }
+        return result.data;
+      } catch (e) {
+        return { error: 'Failed to parse JSON file' };
+      }
     }
     return null;
   })

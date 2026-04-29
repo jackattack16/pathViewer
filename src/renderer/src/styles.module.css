@@ -392,3 +392,134 @@
   border: 1px solid hsl(var(--border));
   box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
 }
+
+/* Help Section */
+.helpOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.helpDialog {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.helpHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.helpTabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.helpTab {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.helpTab:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.helpTabActive {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+}
+
+.helpContent {
+  color: hsl(var(--foreground));
+}
+
+.helpContent h3 {
+  font-size: 1.125rem;
+  margin: 0 0 12px 0;
+  color: hsl(var(--foreground));
+}
+
+.helpContent h4 {
+  font-size: 1rem;
+  margin: 16px 0 8px 0;
+  color: hsl(var(--foreground));
+}
+
+.helpContent ul, .helpContent ol {
+  padding-left: 20px;
+  margin-bottom: 16px;
+}
+
+.helpContent li {
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.shortcutTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 16px;
+}
+
+.shortcutTable th, .shortcutTable td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.shortcutTable th {
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+.shortcutTable code {
+  background: hsl(var(--accent));
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+}
+
+.helpFooter {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid hsl(var(--border));
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+}
+
+.helpFooter a {
+  color: hsl(var(--primary));
+  text-decoration: none;
+}
+
+.helpFooter a:hover {
+  text-decoration: underline;
+}
